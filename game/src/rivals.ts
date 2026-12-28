@@ -47,7 +47,7 @@ export const RIVALS: readonly Rival[] = [
   },
   {
     name: '보라', line: '바람을 몰고 오는 눈', accent: '#8d6fd1', prop: 'cape', hour: 'evening',
-    hp: 3, scale: 1, wall: 42, rest: [1, 1.7], charge: 0.9, error: 105, lob: 0.45, roam: 40, shots: 1, ball: 8.5, damage: 1, mend: 0.4, wind: 210,
+    hp: 3, scale: 1, wall: 42, rest: [1, 1.7], charge: 0.9, error: 105, lob: 0.45, roam: 40, shots: 1, ball: 8.5, damage: 1, mend: 0.4, wind: 180,
   },
   {
     name: '함박', line: '굵고 탐스러운 눈', accent: '#c8443f', prop: 'hat', hour: 'night',
