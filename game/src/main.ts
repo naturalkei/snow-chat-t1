@@ -28,6 +28,7 @@ let hand: 'mouse' | 'touch' | 'key' = matchMedia('(pointer: coarse)').matches ? 
 let grab: { id: number; y: number; angle: number } | null = null;
 let tilt = 0;
 let losses = 0;
+let ended = 0;
 let throws = 0;
 let highest = 0;
 let patted = false;
@@ -114,6 +115,7 @@ function finish(): void {
   $('result-text').textContent = text;
   $('next').textContent = all ? '처음부터 다시' : won ? '다음 상대' : '다시 겨루기';
   drawRow($('result-row'), all ? RIVALS.length : save.stage);
+  ended = performance.now();
   go('result');
   $('next').focus({ preventScroll: true });
 }
@@ -242,7 +244,8 @@ addEventListener('resize', () => { view.fit(); view.draw(0); });
 
 $('start').onclick = begin;
 $('restart').onclick = () => { save.stage = losses = 0; save.time = 0; store(); begin(); };
-$('next').onclick = begin;
+// 연달아 누르다가 결과를 못 보고 넘기지 않게 한다.
+$('next').onclick = () => { if (performance.now() - ended > 500) begin(); };
 $('quit').onclick = title;
 $('home').onclick = title;
 $('pause').onclick = pause;
