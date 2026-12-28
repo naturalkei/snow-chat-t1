@@ -199,7 +199,9 @@ export class View {
     const prop: Prop = f.side === 'me' ? 'scarf' : duel.rival.prop;
 
     g.save();
-    g.translate(f.x, -f.y + 3);
+    // 무너진 눈사람은 덮인 눈 위로 조금 올려서 누가 졌는지 보이게 한다.
+    const lift = f.pose === 'down' ? Math.min(1, f.time * 3) * 11 * f.scale : 0;
+    g.translate(f.x, -f.y + 3 - lift);
     g.fillStyle = hue.line;
     g.globalAlpha = 0.18;
     g.beginPath();

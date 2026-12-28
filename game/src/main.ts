@@ -9,6 +9,9 @@ type Screen = 'title' | 'intro' | 'play' | 'over' | 'pause' | 'result';
 
 const KEY = 'snowbrim-game';
 const ORDER = ['첫째', '둘째', '셋째', '넷째', '마지막'];
+const HIGHER = {
+  mouse: '포인터를 높이 두면 더 높이 날아가요', touch: '누른 채 위로 밀면 더 높이 날아가요', key: '위 방향키를 누르면 더 높이 날아가요',
+};
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
 
 const save = load();
@@ -21,7 +24,7 @@ let screen: Screen = 'title';
 let duel: Duel;
 let wait = 0;
 let last = 0;
-let touch = matchMedia('(pointer: coarse)').matches;
+let hand: 'mouse' | 'touch' | 'key' = matchMedia('(pointer: coarse)').matches ? 'touch' : 'mouse';
 let grab: { id: number; y: number; angle: number } | null = null;
 let tilt = 0;
 let losses = 0;
@@ -167,8 +170,8 @@ function hint(text: string): void {
 /** 필요한 순간에 하나씩 알려 주고, 해 보면 지운다. */
 function guide(): void {
   if (save.stage > 1 || duel.winner) { hint(''); return; }
-  if (!throws) hint(touch ? '꾹 눌렀다가 놓으면 던져요' : '꾹 눌렀다가 놓으면 던져요. 스페이스도 돼요');
-  else if (highest < 50 && throws < 5) hint(touch ? '누른 채 위로 밀면 더 높이 날아가요' : '포인터를 높이 두면 더 높이 날아가요');
+  if (!throws) hint(hand === 'touch' ? '꾹 눌렀다가 놓으면 던져요' : '꾹 눌렀다가 놓으면 던져요. 스페이스도 돼요');
+  else if (highest < 50 && throws < 5) hint(HIGHER[hand]);
   else if (!patted && duel.terrain.peak(duel.me.wall, 16) < 34) hint('톡톡 누르면 벽을 다시 쌓아요');
   else hint('');
 }
@@ -192,11 +195,11 @@ function aimAt(x: number, y: number): void {
 canvas.addEventListener('pointerdown', (e) => {
   if (screen !== 'play' || grab || !e.isPrimary || e.button !== 0) return;
   e.preventDefault();
-  touch = e.pointerType === 'touch';
+  hand = e.pointerType === 'touch' ? 'touch' : 'mouse';
   sound.unlock();
   canvas.setPointerCapture(e.pointerId);
   grab = { id: e.pointerId, y: e.clientY, angle: duel.me.angle };
-  if (!touch) aimAt(e.clientX, e.clientY);
+  if (hand === 'mouse') aimAt(e.clientX, e.clientY);
   duel.press();
 });
 canvas.addEventListener('pointermove', (e) => {
@@ -226,7 +229,7 @@ addEventListener('keydown', (e) => {
   if (e.key === ' ' || e.key === 'ArrowUp' || e.key === 'ArrowDown') e.preventDefault();
   if (e.key === 'ArrowUp') tilt = 1;
   if (e.key === 'ArrowDown') tilt = -1;
-  if (e.key === ' ' && !e.repeat) { touch = false; sound.unlock(); duel.press(); }
+  if (e.key === ' ' && !e.repeat) { hand = 'key'; sound.unlock(); duel.press(); }
 });
 addEventListener('keyup', (e) => {
   if (e.key === 'ArrowUp' || e.key === 'ArrowDown') tilt = 0;
