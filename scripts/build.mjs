@@ -24,4 +24,12 @@ const hash = createHash('sha256').update(file).digest('hex').slice(0, 8);
 const page = readFileSync('site/index.html', 'utf8');
 writeFileSync('site/index.html', page.replace('<script src="snowbrim.global.js">', `<script src="snowbrim.global.js?v=${hash}">`));
 
+// 눈싸움 게임: site/game/
+mkdirSync('site/game');
+await build({ entryPoints: ['game/src/main.ts'], bundle: true, target: 'es2022', legalComments: 'none', format: 'iife', minify: true, outfile: 'site/game/game.js' });
+const game = readFileSync('site/game/game.js');
+const gameHash = createHash('sha256').update(game).digest('hex').slice(0, 8);
+writeFileSync('site/game/index.html', readFileSync('game/index.html', 'utf8').replace('src="game.js"', `src="game.js?v=${gameHash}"`));
+console.log(`game.js ${(game.length / 1024).toFixed(1)} KB, gzip ${(gzipSync(game).length / 1024).toFixed(1)} KB`);
+
 console.log(`snowbrim.global.js ${(file.length / 1024).toFixed(1)} KB, gzip ${(gzipSync(file).length / 1024).toFixed(1)} KB`);
