@@ -84,6 +84,15 @@ export class Drift {
     return removed;
   }
 
+  /**
+   * 눈뭉치가 떨어진 자리를 파고, 파낸 눈의 절반을 양쪽 가장자리에 쌓는다.
+   * 바닥에는 얇게 한 겹을 남긴다. 파인 자리는 내리는 눈이 천천히 메운다.
+   */
+  crater(x: number, size: number): void {
+    const cut = this.dig(x, 21 * size, Math.min(15 * size, Math.max(0, this.height(x) - 1.5)));
+    for (const side of [-1, 1]) this.add(x + side * 25 * size, 11 * size, cut * 0.25);
+  }
+
   scale(factor: number): void {
     for (let i = 0; i < this.heights.length; i++) this.heights[i] *= factor;
   }

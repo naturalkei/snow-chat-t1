@@ -597,8 +597,7 @@ export class Brim implements Snowbrim {
       const x = b.x - this.ox;
       if (d.contains(x) && b.y > this.oy + d.surface(x)) {
         const size = b.r / BALL;
-        d.dig(x, 9 * size, 5 * size);
-        d.add(x, 24 * size, 130 * size);
+        d.crater(x, size);
         this.puff(b.x, b.y, Math.round(9 * size * size), 130 * size);
         return false;
       }
@@ -760,7 +759,8 @@ export class Brim implements Snowbrim {
     const x = (i: number): number => from + ((to - from) * i) / n;
     const top = (i: number): number => {
       const at = x(i);
-      const h = d.height(at);
+      // 뒤쪽 눈더미는 덜 파이게 그려서, 파인 자리에 안쪽 벽이 보이게 한다.
+      const h = back ? Math.max(d.height(at), (d.height(at - 18) + d.height(at + 18)) * 0.42) : d.height(at);
       return d.base(at) - (back ? h + Math.min(5, h * 0.3) * (0.5 + 0.5 * Math.sin(at * 0.034 + 1.7)) : h * 0.94);
     };
 
