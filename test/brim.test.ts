@@ -40,6 +40,57 @@ test('빈 곳을 누르면 눈사람이 던지고, 페이지의 클릭은 막지
   assert.equal(down.defaultPrevented, false);
 });
 
+async function hold(seconds: number, pointerType = 'mouse') {
+  const ctx = await setup({ density: 0, snowman: { idle: false } });
+  const throws: { by: string; power: number; distance: number }[] = [];
+  ctx.stage.box.addEventListener('snowbrim:throw', (e) => throws.push((e as CustomEvent).detail));
+  ctx.stage.run(0.2);
+  ctx.stage.pointer('pointerdown', 200, 110, undefined, pointerType);
+  ctx.stage.run(seconds);
+  return { ...ctx, throws, release: () => ctx.stage.pointer('pointerup', 200, 110, undefined, pointerType) };
+}
+
+test('오래 누를수록 멀리 던지고, 다 모으면 더 늘지 않는다', async () => {
+  const far: number[] = [];
+  for (const seconds of [0.5, 0.9, 1.3, 2, 4]) {
+    const { release, throws, stage } = await hold(seconds);
+    release();
+    assert.equal(throws.length, 1);
+    far.push(throws[0].distance);
+    const before = snow;
+    stage.run(1.5);
+    before!.destroy();
+  }
+  assert.ok(far[0] < far[1] && far[1] < far[2] && far[2] < far[3], far.join());
+  assert.equal(far[3], far[4]);
+  assert.ok(far[4] > 500, far.join());
+});
+
+test('짧게 누르면 누른 자리로 던진다', async () => {
+  const { release, throws, stage } = await hold(0.2);
+  release();
+  stage.run(1);
+  assert.deepEqual(throws.map((t) => [t.by, t.power, t.distance]), [['snowman', 0, undefined]]);
+});
+
+test('누른 채 움직이면 글자 선택으로 보고 던지지 않는다', async () => {
+  const { release, throws, stage, snow } = await hold(1);
+  stage.pointer('pointermove', 240, 110);
+  stage.run(0.1);
+  stage.pointer('pointerup', 240, 110);
+  stage.run(1);
+  assert.deepEqual(throws, []);
+  assert.equal(snow.throwAt(200, 110), true);
+  release();
+});
+
+test('손가락으로는 오래 눌러도 짧게 누른 것과 같다', async () => {
+  const { release, throws, stage } = await hold(1.5, 'touch');
+  release();
+  stage.run(1);
+  assert.deepEqual(throws.map((t) => t.power), [0]);
+});
+
 test('버튼과 입력창을 누르면 반응하지 않는다', async () => {
   const { stage, events, document } = await setup({ snowman: { idle: false } });
   stage.run(0.2);
