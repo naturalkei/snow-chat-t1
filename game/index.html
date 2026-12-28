@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>snowbrim 눈싸움</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="벽 뒤에 숨었다가 일어나 던지는 1대1 눈싸움. 다섯 눈사람을 차례로 이겨 보세요.">
+<meta name="theme-color" content="#79b4d6">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2379b4d6'/%3E%3Ccircle cx='16' cy='17' r='10' fill='%23fff'/%3E%3Cpath d='M6 16C6 2 26 2 26 16' fill='none' stroke='%231d3f63' stroke-width='3'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@500;600&family=Jua&display=swap">
+<style>
+:root{--on-sky:#173553;--navy:#173553;--red:#b3243c;color-scheme:light}
+*{box-sizing:border-box;margin:0}
+[hidden]{display:none!important}
+html,body{height:100%;overflow:hidden;overscroll-behavior:none}
+body{background:#79b4d6;color:var(--on-sky);font:500 16px/1.5 "IBM Plex Sans KR",system-ui,sans-serif;word-break:keep-all;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+#stage{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:0}
+h1,h2,.jua{font-family:Jua,"IBM Plex Sans KR",sans-serif;font-weight:400;line-height:1.1}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:manipulation}
+a{color:inherit}
+:focus-visible{outline:3px solid #ffb84d;outline-offset:3px}
+.big{font-family:Jua,"IBM Plex Sans KR",sans-serif;font-size:22px;min-width:190px;min-height:58px;padding:10px 28px 8px;border-radius:20px;background:var(--red);color:#fff;box-shadow:0 5px 0 #7c1629}
+.big:active{transform:translateY(4px);box-shadow:0 1px 0 #7c1629}
+.small{min-height:44px;padding:8px 14px;text-decoration:underline;text-underline-offset:4px}
+
+#hud{position:fixed;inset:0 0 auto;display:flex;align-items:center;gap:12px;padding:max(12px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 0 max(16px,env(safe-area-inset-left));pointer-events:none}
+#hud .foe{margin-left:auto;display:flex;align-items:center;gap:10px;font-size:20px}
+#hud button{pointer-events:auto;width:44px;height:44px;border-radius:14px;display:grid;place-items:center;background:rgba(255,255,255,.9);color:var(--navy)}
+.pips{display:flex;gap:4px}
+.pips i{width:17px;height:17px;border-radius:50%;background:#fff;border:2.5px solid var(--navy);transition:transform .25s,opacity .25s}
+.pips .gone{background:none;opacity:.45;transform:scale(.6)}
+#foe-pips i{width:14px;height:14px}
+#hint{position:fixed;left:16px;right:16px;bottom:max(7vh,env(safe-area-inset-bottom));text-align:center;color:var(--navy);font-size:19px;pointer-events:none}
+#hint:not(:empty)::before{content:"";position:absolute;z-index:-1;inset:-8px 0;margin:auto;max-width:460px;border-radius:18px;background:rgba(255,255,255,.88)}
+
+.cover{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:flex-start;gap:14px;text-align:center;padding:max(9vh,20px) 20px 20px}
+[data-screen=title] #title,[data-screen=intro] #intro,[data-screen=result] #result,[data-screen=pause] #paused{display:flex}
+[data-screen=title] #hud,[data-screen=result] #hud,[data-screen=pause] #hud{display:none}
+#title h1{font-size:clamp(60px,17vmin,128px);letter-spacing:.02em}
+#title .big{margin-top:6px}
+#best:empty{display:none}
+#intro{pointer-events:none;gap:4px;padding-top:17vh}
+#intro-name{font-size:clamp(64px,17vmin,120px)}
+#intro>*{animation:drop .5s cubic-bezier(.2,1.3,.4,1) both}
+@keyframes drop{from{opacity:0;transform:translateY(-24px)}}
+#result h2,#paused h2{font-size:clamp(30px,8vmin,52px)}
+.acts{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;align-items:center}
+.row{display:flex;gap:clamp(8px,2.4vmin,18px)}
+.row span{width:52px;display:grid;justify-items:center;align-content:start;gap:4px;font-size:14px;min-height:64px}
+.row b{width:36px;height:36px;border-radius:50%;border:2.5px dashed var(--on-sky);opacity:.55;position:relative}
+.row .now b,.row .beaten b{border:0;opacity:1;background:radial-gradient(circle at 36% 46%,#26303f 2.4px,transparent 3px),radial-gradient(circle at 64% 46%,#26303f 2.4px,transparent 3px),radial-gradient(ellipse at 50% 62%,#f0883e 3px,transparent 3.6px),#fff;box-shadow:-3px 1px 0 -1px var(--muff),3px 1px 0 -1px var(--muff),0 -3px 0 0 var(--muff)}
+.row .beaten b::after{content:"";position:absolute;right:-9px;bottom:-5px;width:18px;height:18px;border-radius:50%;background:var(--red) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Cpath d='M5 9.4l2.8 2.8L13 6.6' fill='none' stroke='%23fff' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E")}
+@media(max-height:460px){.cover{padding-top:14px;gap:8px}#title h1{font-size:54px}.big{min-height:50px}#intro{padding-top:9vh}#hint{font-size:16px;bottom:12px}#title-row{display:none}}
+@media(max-width:480px){#hud{gap:8px}#hud .foe{font-size:18px;gap:7px}.pips{gap:3px}#foe-pips i{width:12px;height:12px;border-width:2px}}
+@media(prefers-reduced-motion:reduce){#intro>*{animation:none}.pips i{transition:none}}
+</style>
+</head>
+<body data-screen="title">
+<canvas id="stage" role="img" aria-label="눈밭에서 마주 선 두 눈사람. 스페이스를 누르고 있다가 놓으면 던지고, 위아래 방향키로 각도를 바꿉니다."></canvas>
+
+<div id="hud">
+  <div class="pips" id="my-pips" role="img"></div>
+  <div class="foe"><span class="jua" id="foe-name"></span><div class="pips" id="foe-pips" role="img"></div></div>
+  <button id="pause" aria-label="일시 정지"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M5 3v12M13 3v12" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg></button>
+</div>
+<p class="jua" id="hint" aria-live="polite"></p>
+
+<main>
+  <section class="cover" id="title">
+    <h1>눈싸움</h1>
+    <div class="row" id="title-row" role="img"></div>
+    <button class="big" id="start">시작</button>
+    <p id="best"></p>
+    <div class="acts"><button class="small" id="restart" hidden>처음부터</button><button class="small mute">소리 끄기</button><a class="small" href="../">snowbrim 데모</a></div>
+  </section>
+
+  <section class="cover" id="intro" aria-live="polite">
+    <p class="jua" id="order"></p>
+    <h2 id="intro-name"></h2>
+    <p id="intro-line"></p>
+  </section>
+
+  <section class="cover" id="result" aria-live="polite">
+    <h2 id="result-title"></h2>
+    <p id="result-text"></p>
+    <div class="row" id="result-row" role="img"></div>
+    <button class="big" id="next">다음 상대</button>
+    <button class="small" id="home">처음 화면</button>
+  </section>
+
+  <section class="cover" id="paused">
+    <h2>잠깐 쉬는 중</h2>
+    <button class="big" id="resume">계속하기</button>
+    <div class="acts"><button class="small mute">소리 끄기</button><button class="small" id="quit">처음 화면</button></div>
+  </section>
+</main>
+<script src="game.js"></script>
+</body>
+</html>
