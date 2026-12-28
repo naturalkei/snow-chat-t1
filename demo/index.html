@@ -34,7 +34,7 @@ button,select,input{font:inherit}
 .hero label{display:grid;gap:2px;flex:1 1 180px;max-width:260px}
 input[type=range]{width:100%;height:32px;accent-color:#fff}
 .sw{width:44px;height:44px;border-radius:50%;border:3px solid rgba(255,255,255,.5);cursor:pointer}.sw[aria-pressed=true]{border-color:#fff;box-shadow:0 0 0 3px var(--navy)}
-#stat{margin-top:18px;min-height:27px;font-variant-numeric:tabular-nums}
+#stat{margin-top:18px;min-height:54px;max-width:none;font-variant-numeric:tabular-nums}
 .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:32px clamp(24px,5vw,64px)}
 .slot{padding-top:150px}
 .pill{display:block;width:100%;height:56px;border:1px solid var(--line);border-radius:28px;padding:0 24px;background:var(--soft);color:inherit}
@@ -73,8 +73,8 @@ footer{background:var(--deep);color:#fff}
 <section class="band"><div class="in">
   <h2>모양에 맞춘 눈</h2>
   <div class="two">
-    <div class="slot"><input class="pill" id="search" aria-label="검색어" placeholder="둥근 검색창"><p class="cap">모서리 곡선을 따라 눈이 얇아집니다.</p></div>
-    <div class="slot"><div class="card" id="card">입력창이 아닌 카드</div><p class="cap">눈사람 없이 눈만 쌓을 수도 있습니다.</p></div>
+    <div class="slot"><input class="pill" id="search" aria-label="검색어" placeholder="둥근 검색창"><p class="cap">모서리 곡선을 따라 눈이 얇아집니다. 눈사람 없이 눈만 쌓을 수도 있습니다.</p></div>
+    <div class="slot"><div class="card" id="card">입력창이 아닌 카드</div><p class="cap">입력창이 아니어도 붙일 수 있습니다.</p></div>
   </div>
 </div></section>
 
@@ -113,8 +113,8 @@ footer{background:var(--deep);color:#fff}
     onFrame(ms) { frames++; cost += ms; worst = Math.max(worst, ms); },
   });
   const label = { dismissLabel: '눈 효과 끄기' };
-  snowbrim('#search', { ...label, depth: 18, dismissible: false, snowman: { side: 'left', offset: 70, scale: .8 } });
-  snowbrim('#card', { ...label, depth: 34, dismissible: false, snowman: false });
+  snowbrim('#search', { ...label, depth: 18, dismissible: false, snowman: false });
+  snowbrim('#card', { ...label, depth: 34, dismissible: false, snowman: { side: 'left', scale: .9 } });
 
   const names = { running: '움직이는 중', still: '멈춘 그림', paused: '일시 정지', dismissed: '꺼짐', destroyed: '제거됨' };
   const show = () => {
@@ -128,8 +128,8 @@ footer{background:var(--deep);color:#fff}
   show();
 
   const box = $('composer');
-  box.addEventListener('snowbrim:throw', () => throws++);
-  box.addEventListener('snowbrim:hit', (e) => { hits++; note = e.detail.down ? '눈사람이 무너졌어요' : ''; });
+  document.addEventListener('snowbrim:throw', () => throws++);
+  document.addEventListener('snowbrim:hit', (e) => { hits++; note = e.detail.down ? '눈사람이 무너졌어요' : ''; });
   box.addEventListener('snowbrim:dismiss', show);
   box.addEventListener('submit', (e) => { e.preventDefault(); note = '메시지를 보냈어요'; $('msg').value = ''; });
   $('msg').addEventListener('keydown', (e) => {

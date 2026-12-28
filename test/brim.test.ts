@@ -134,6 +134,14 @@ test('여백은 화면 밖으로 나가지 않는다', async () => {
   assert.equal(parseFloat(stage.canvas().style.width), 1000);
 });
 
+test('폭이 바뀌면 다음 프레임을 기다리지 않고 바로 다시 그린다', async () => {
+  const { stage, window } = await setup();
+  stage.run(0.5);
+  stage.rect.width = 500;
+  window.dispatchEvent(new window.Event('resize'));
+  assert.ok(inkAt(stage, 200, 148) > 240);
+});
+
 test('없는 요소를 넘기면 이유를 알려 준다', async () => {
   const { snowbrim } = await setup();
   assert.throws(() => snowbrim('#nope'), /#nope/);

@@ -44,6 +44,8 @@ export class Brim implements Snowbrim {
   private width = 0;
   private cssW = 0;
   private cssH = 0;
+  /** 크기를 바꾼 뒤 아직 그리지 않았으면 true */
+  private blank = true;
   private raf = 0;
   private last = 0;
   private now = 0;
@@ -159,7 +161,8 @@ export class Brim implements Snowbrim {
   private listen(): void {
     const { signal } = this.ac;
     const passive = { signal, passive: true, capture: true } as const;
-    const moved = (): void => { if (!this.raf) this.renderOnce(); else this.place(); };
+    // 크기가 바뀌면 캔버스가 비워지므로, 다음 프레임을 기다리지 않고 바로 다시 그린다.
+    const moved = (): void => { if (!this.raf) this.renderOnce(); else if (!this.dismissed && this.place() && this.blank) this.draw(); };
     addEventListener('scroll', moved, passive);
     addEventListener('resize', moved, passive);
     addEventListener('pointerdown', (e) => this.onDown(e), passive);
@@ -250,6 +253,7 @@ export class Brim implements Snowbrim {
       this.width = box.width;
       this.cssW = cssW;
       this.cssH = cssH;
+      this.blank = true;
       const style = getComputedStyle(this.target);
       const limit = Math.min(box.width, box.height) / 2;
       const radius = (v: string): number => clamp(parseFloat(v) * (v.includes('%') ? box.height / 100 : 1) || 0, 0, limit);
@@ -583,6 +587,7 @@ export class Brim implements Snowbrim {
   private draw(): void {
     const g = this.g!;
     const p = this.palette;
+    this.blank = false;
     const dpr = this.canvas.width / this.cssW;
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, this.cssW, this.cssH);
