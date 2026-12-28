@@ -7,9 +7,9 @@ export interface SnowmanPalette {
   accent: string;
 }
 
-type Mood = 'idle' | 'windup' | 'throw' | 'dizzy' | 'heap' | 'rise';
+type Mood = 'idle' | 'charge' | 'windup' | 'throw' | 'dizzy' | 'heap' | 'rise';
 
-const DURATION: Record<Exclude<Mood, 'idle'>, number> = { windup: 0.3, throw: 0.26, dizzy: 1.1, heap: 1.5, rise: 0.55 };
+const DURATION: Record<Exclude<Mood, 'idle'>, number> = { charge: Infinity, windup: 0.3, throw: 0.26, dizzy: 1.1, heap: 1.5, rise: 0.55 };
 const INK = '#26303f';
 const CARROT = '#f0883e';
 
@@ -20,6 +20,8 @@ export class Snowman {
   facing = -0.5;
   /** 얼굴에 붙은 눈의 양(0~1) */
   frosted = 0;
+  /** 오래 눌러 모은 힘(0~1) */
+  power = 0;
   private time = 0;
   private clock = 0;
   private lookX = -0.5;
@@ -43,10 +45,31 @@ export class Snowman {
     this.lookY = clamp((dy + 50) / 90, -1, 1);
   }
 
+  /** 눈뭉치를 든 채 힘을 모은다. `fling`이나 `relax`를 부를 때까지 이 자세로 있는다. */
+  charge(dx: number, dy: number): boolean {
+    if (!this.canThrow) return false;
+    this.turnTo(dx, dy);
+    this.power = 0;
+    this.enter('charge');
+    return true;
+  }
+
+  /** 모은 힘으로 던진다. */
+  fling(release: () => void): void {
+    this.enter('throw');
+    this.leanSpeed += (this.facing < 0 ? -4 : 4) * (1 + this.power);
+    release();
+  }
+
+  /** 던지지 않고 팔을 내린다. */
+  relax(): void {
+    if (this.mood === 'charge') this.enter('idle');
+  }
+
   windUp(dx: number, dy: number, release: () => void): boolean {
     if (!this.canThrow) return false;
-    this.look(dx, dy);
-    if (Math.abs(this.lookX) < 0.35) this.lookX = 0.35 * (this.lookX < 0 ? -1 : 1);
+    this.turnTo(dx, dy);
+    this.power = 0;
     this.onRelease = release;
     this.enter('windup');
     return true;
@@ -74,9 +97,10 @@ export class Snowman {
   /** 던지는 손의 위치. 발밑 기준 */
   hand(): [number, number] {
     const side = this.facing < 0 ? -1 : 1;
-    if (this.mood === 'windup') {
+    if (this.mood === 'windup' || this.mood === 'charge') {
       const t = ease(this.time / DURATION.windup);
-      return [lerp(side * 25, side * -27, t), lerp(-28, -60, t)];
+      const shake = this.mood === 'charge' ? Math.sin(this.clock * 46) * this.power * 1.3 : 0;
+      return [lerp(side * 25, side * (-27 - this.power * 5), t) + shake, lerp(-28, -60, t)];
     }
     if (this.mood === 'throw') {
       const t = this.time / DURATION.throw;
@@ -102,10 +126,9 @@ export class Snowman {
 
     if (this.mood === 'idle' || this.time < DURATION[this.mood]) return;
     if (this.mood === 'windup') {
-      this.enter('throw');
-      this.leanSpeed += this.facing < 0 ? -4 : 4;
-      this.onRelease?.();
+      const release = this.onRelease;
       this.onRelease = null;
+      this.fling(() => release?.());
     } else if (this.mood === 'heap') {
       this.enter('rise');
     } else {
@@ -118,7 +141,7 @@ export class Snowman {
     let flat = clamp(this.squash, -0.25, 0.4);
     if (this.mood === 'heap') flat = lerp(flat, 0.8, ease(this.time / 0.22));
     if (this.mood === 'rise') flat = lerp(0.8, -0.08, ease(this.time / DURATION.rise));
-    if (this.mood === 'windup') flat += 0.09 * ease(this.time / DURATION.windup);
+    if (this.mood === 'windup' || this.mood === 'charge') flat += (0.09 + this.power * 0.1) * ease(this.time / DURATION.windup);
     const sy = 1 - flat;
     const sx = 1 + flat * 0.45;
     const breathe = this.mood === 'idle' ? Math.sin(this.clock * 2) * 0.008 : 0;
@@ -144,6 +167,11 @@ export class Snowman {
     if (flat < 0.55) this.drawMittens(g, p, 28 * flat);
     if (this.mood === 'dizzy') this.drawStars(g, p);
     g.restore();
+  }
+
+  private turnTo(dx: number, dy: number): void {
+    this.look(dx, dy);
+    if (Math.abs(this.lookX) < 0.35) this.lookX = 0.35 * (this.lookX < 0 ? -1 : 1);
   }
 
   private enter(mood: Mood): void {
@@ -233,7 +261,7 @@ export class Snowman {
     g.fillStyle = INK;
     g.lineWidth = 1.4;
     g.beginPath();
-    if (this.mood === 'windup' || this.mood === 'throw') {
+    if (this.mood === 'windup' || this.mood === 'charge' || this.mood === 'throw') {
       g.ellipse(fx, -41 + fy, 1.9, 2.3, 0, 0, TAU);
       g.fill();
     } else if (this.mood === 'dizzy') {

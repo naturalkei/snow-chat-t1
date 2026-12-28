@@ -51,6 +51,15 @@ test('알약 모양에서는 모서리 안쪽부터 쌓는다', () => {
   assert.ok(d.base(d.start) <= 14.01);
 });
 
+test('천장을 정하면 그 위로 뜨지 않으면서 목표에 닿는다', () => {
+  for (const [x, y] of [[-900, 80], [600, 60], [200, -20]]) {
+    const s = aim(0, 70, x, 70 + y, 12);
+    const top = 70 - (Math.min(0, s.vy) ** 2) / (2 * GRAVITY);
+    assert.ok(top >= 12 - 1e-6, `가장 높은 곳 ${top}`);
+    assert.ok(Math.abs(s.vy * s.time + (GRAVITY * s.time ** 2) / 2 - y) < 1e-6);
+  }
+});
+
 test('포물선은 목표 지점에 닿는다', () => {
   for (const [x, y] of [[-300, -40], [5, -90], [420, 20]]) {
     const s = aim(0, 0, x, y);

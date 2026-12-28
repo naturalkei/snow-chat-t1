@@ -51,7 +51,7 @@ footer{background:var(--deep);color:#fff}
 <section class="band hero"><div class="in">
   <header><span class="name">snowbrim</span><a href="https://github.com/naturalkei/snow-chat-t1">GitHub 저장소</a></header>
   <h1>입력창에 눈이 쌓여요</h1>
-  <p>글을 쓰면 커서 위의 눈이 튀고, 빈 곳을 누르면 눈사람이 눈뭉치를 던집니다. 쌓인 눈을 집어 눈사람에게 던져 보세요.</p>
+  <p>글을 쓰면 커서 위의 눈이 튀고, 빈 곳을 누르면 눈사람이 눈뭉치를 던집니다. 마우스로 오래 누를수록 더 멀리 날아갑니다. 쌓인 눈을 집어 눈사람에게 던져 보세요.</p>
   <form id="composer"><textarea id="msg" aria-label="메시지" placeholder="여기에 글을 써 보세요"></textarea><button class="btn" id="send">보내기</button></form>
   <div class="row">
     <button class="btn quiet" id="throw">눈 던지기</button>
@@ -83,7 +83,8 @@ footer{background:var(--deep);color:#fff}
     <dt>글쓰기</dt><dd>커서 위의 눈이 튀고 눈사람이 커서를 봅니다.</dd>
     <dt>보내기</dt><dd>눈사람이 눈밭으로 눈뭉치를 던집니다.</dd>
     <dt>빈 곳 누르기</dt><dd>누른 자리로 눈뭉치가 날아와 터집니다.</dd>
-    <dt>눈 끌어 던지기</dt><dd>마우스로 눈을 집어 놓는 방향으로 던집니다.</dd>
+    <dt>빈 곳 오래 누르기</dt><dd>누르는 동안 눈뭉치가 커지고, 놓으면 화살표 자리까지 날아갑니다.</dd>
+    <dt>눈 끌어 던지기</dt><dd>마우스로 눈을 집어 놓는 방향으로 던집니다. 잠시 누르고 있다가 끌면 더 멀리 갑니다.</dd>
     <dt>눈 누르기</dt><dd>눈뭉치가 눈사람에게 바로 날아갑니다.</dd>
     <dt>세 번 맞히기</dt><dd>눈사람이 무너졌다가 다시 일어납니다.</dd>
   </dl></div>
@@ -128,7 +129,11 @@ footer{background:var(--deep);color:#fff}
   show();
 
   const box = $('composer');
-  document.addEventListener('snowbrim:throw', () => throws++);
+  document.addEventListener('snowbrim:throw', (e) => {
+    throws++;
+    const { power, distance } = e.detail;
+    if (power) note = `모은 힘 ${Math.round(power * 100)}%` + (distance ? `, 거리 ${distance}px` : '');
+  });
   document.addEventListener('snowbrim:hit', (e) => { hits++; note = e.detail.down ? '눈사람이 무너졌어요' : ''; });
   box.addEventListener('snowbrim:dismiss', show);
   box.addEventListener('submit', (e) => { e.preventDefault(); note = '메시지를 보냈어요'; $('msg').value = ''; });
