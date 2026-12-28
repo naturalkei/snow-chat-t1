@@ -171,6 +171,7 @@ function hint(text: string): void {
 function guide(): void {
   if (save.stage > 1 || duel.winner) { hint(''); return; }
   if (!throws) hint(hand === 'touch' ? '꾹 눌렀다가 놓으면 던져요' : '꾹 눌렀다가 놓으면 던져요. 스페이스도 돼요');
+  else if (save.stage === 0 && duel.foe.safe > 0.3) hint('맞은 상대는 꼭 되던져요. 손을 떼고 숨어요');
   else if (highest < 50 && throws < 5) hint(HIGHER[hand]);
   else if (!patted && duel.terrain.peak(duel.me.wall, 16) < 34) hint('톡톡 누르면 벽을 다시 쌓아요');
   else hint('');

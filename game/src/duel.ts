@@ -244,7 +244,13 @@ export class Duel {
     const down = f.hp === 0;
     this.pose(f, down ? 'down' : 'dizzy');
     this.scatter(b.x, b.y, snowIn(b.r), b.vx * 0.12, 170, 9);
-    if (f.side === 'foe') this.plan = { ...this.plan, shots: 0, next: this.clock + DIZZY + this.between(this.rival.rest) * 0.6 };
+    // 상대는 맞으면 자리를 옮기고 반드시 한 번 되던진다. 맞힌 뒤에는 숨어야 한다.
+    if (f.side === 'foe') {
+      f.safe = DIZZY + 0.45 + this.rival.charge + 0.1;
+      const { front, back } = this.room;
+      const ahead = f.x < f.home + (front + back) / 2;
+      this.plan = { ...this.plan, shots: 0, pats: 0, next: this.clock + DIZZY + 0.45, goal: f.home + (ahead ? back : front) * (0.75 + this.rng() * 0.25) };
+    }
     if (down) this.winner = f.side === 'me' ? 'foe' : 'me';
     this.events.push({ type: 'hit', side: f.side, x: b.x, y: b.y, damage: b.damage, down, dropped });
   }
@@ -392,12 +398,16 @@ export class Duel {
     }
   }
 
+  /** 상대가 옮겨 다닐 수 있는 폭. 벽에 묻히거나 화면 밖으로 나가지 않는다. */
+  private get room(): { front: number; back: number } {
+    return { front: -14, back: 62 - 30 * this.rival.scale + (this.gap > 400 ? 22 : 0) };
+  }
+
   private rest(): void {
     const r = this.rival;
     const plan = this.plan;
     plan.next = this.clock + this.between(r.rest);
-    // 좁은 화면 밖으로 나가지 않게 뒤로 물러나는 폭을 막는다.
-    plan.goal = this.foe.home + Math.min((this.rng() - 0.35) * r.roam * 2, 62 - 30 * r.scale);
+    plan.goal = this.foe.home + clamp((this.rng() - 0.35) * r.roam * 2, this.room.front, this.room.back);
     const low = this.terrain.peak(this.foe.wall, 20) < r.wall * 0.7;
     plan.pats = low && this.rng() < r.mend ? 4 : 0;
   }
