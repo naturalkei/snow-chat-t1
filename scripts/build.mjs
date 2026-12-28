@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
-import { cpSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { build } from 'esbuild';
 
@@ -16,7 +17,11 @@ execFileSync('node_modules/.bin/tsc', ['--emitDeclarationOnly'], { stdio: 'inher
 rmSync('site', { recursive: true, force: true });
 mkdirSync('site');
 cpSync('demo', 'site', { recursive: true });
-cpSync('dist/snowbrim.global.js', 'site/snowbrim.global.js');
-
 const file = readFileSync('dist/snowbrim.global.js');
+writeFileSync('site/snowbrim.global.js', file);
+// 새로 배포했을 때 브라우저가 예전 스크립트를 쓰지 않도록 내용 해시를 붙인다.
+const hash = createHash('sha256').update(file).digest('hex').slice(0, 8);
+const page = readFileSync('site/index.html', 'utf8');
+writeFileSync('site/index.html', page.replace('<script src="snowbrim.global.js">', `<script src="snowbrim.global.js?v=${hash}">`));
+
 console.log(`snowbrim.global.js ${(file.length / 1024).toFixed(1)} KB, gzip ${(gzipSync(file).length / 1024).toFixed(1)} KB`);
