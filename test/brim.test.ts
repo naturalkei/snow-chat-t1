@@ -66,6 +66,26 @@ test('오래 누를수록 멀리 던지고, 다 모으면 더 늘지 않는다',
   assert.ok(far[4] > 500, far.join());
 });
 
+/** 쌓인 눈, 날아다니는 알갱이, 눈뭉치를 모두 더한 눈의 양 */
+function totalSnow(brim: Snowbrim): number {
+  const b = brim as unknown as { drift: { volume(): number }; grains: { volume: number }[]; balls: { volume: number }[] };
+  return b.drift.volume() + [...b.grains, ...b.balls].reduce((sum, p) => sum + p.volume, 0);
+}
+
+test('떨어진 눈뭉치와 파인 눈은 흩어졌다가 다시 쌓인다', async () => {
+  const { release, stage, snow } = await hold(0.8);
+  release();
+  const inner = snow as unknown as { drift: { volume(): number }; grains: unknown[]; balls: unknown[] };
+  const before = totalSnow(snow);
+  while (inner.balls.length) stage.run(1 / 60);
+  assert.ok(inner.grains.length > 10, `알갱이 ${inner.grains.length}`);
+  const dip = inner.drift.volume();
+  stage.run(2);
+  assert.equal(inner.grains.length, 0);
+  assert.ok(inner.drift.volume() > dip + 100, '알갱이가 다시 쌓인다');
+  assert.ok(Math.abs(totalSnow(snow) - before) < before * 0.02, `${before} → ${totalSnow(snow)}`);
+});
+
 test('짧게 누르면 누른 자리로 던진다', async () => {
   const { release, throws, stage } = await hold(0.2);
   release();

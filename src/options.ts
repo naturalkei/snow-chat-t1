@@ -46,7 +46,7 @@ export interface Snowbrim {
   readonly state: SnowbrimState;
   /** 화면 좌표로 눈뭉치를 던진다. 눈사람이 바쁘거나 효과가 멈춰 있으면 false를 돌려준다. */
   throwAt(clientX: number, clientY: number): boolean;
-  /** 쌓인 눈을 흔들어 일부를 날린다. */
+  /** 쌓인 눈을 흔들어 흩뿌린다. 흩어진 눈은 다시 쌓인다. */
   shake(): void;
   /** 쌓인 눈을 모두 치운다. 눈은 다시 쌓인다. */
   clear(): void;

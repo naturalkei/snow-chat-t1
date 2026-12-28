@@ -7,8 +7,9 @@ import { detectTheme, PALETTES, type Palette } from './theme.ts';
 
 interface Flake { x: number; y: number; r: number; v: number; phase: number }
 interface Bit { x: number; y: number; vx: number; vy: number; r: number; life: number; max: number }
-interface Ball { x: number; y: number; vx: number; vy: number; r: number; mine: boolean; age: number; fuse: number }
-interface Splat { x: number; y: number; age: number; blobs: [number, number, number][] }
+/** 눈의 양(px²)을 가진 알갱이. 떨어진 자리에 그만큼 쌓인다. */
+interface Grain { x: number; y: number; vx: number; vy: number; r: number; volume: number; bounced: boolean }
+interface Ball { x: number; y: number; vx: number; vy: number; r: number; volume: number; mine: boolean; age: number; fuse: number }
 
 const MARGIN = 30;
 const BALL = 5.5;
@@ -41,8 +42,8 @@ export class Brim implements Snowbrim {
   private flakes: Flake[] = [];
   private bits: Bit[] = [];
   private balls: Ball[] = [];
-  private splats: Splat[] = [];
-  private held: { x: number; y: number; vx: number; vy: number; at: number; moved: number; still: number } | null = null;
+  private grains: Grain[] = [];
+  private held: { x: number; y: number; vx: number; vy: number; at: number; moved: number; still: number; volume: number } | null = null;
   private press: { x: number; y: number; id: number; time: number; hold: boolean } | null = null;
   private pointer: { x: number; y: number } | null = null;
 
@@ -93,18 +94,19 @@ export class Brim implements Snowbrim {
     if (this.state !== 'running' || !this.drift) return;
     const d = this.drift;
     for (let x = d.start + 4; x < d.end; x += 9) {
-      const top = d.surface(x);
-      this.puff(this.ox + x, this.oy + top, 1, 150);
+      const y = d.surface(x);
+      this.scatter(this.ox + x, this.oy + y, d.dig(x, 9, d.height(x) * 0.45), 0, 190, 6);
     }
-    d.scale(0.55);
     this.man.poke();
     this.wake();
   }
 
   clear(): void {
     if (!this.drift || this.dismissed || this.destroyed) return;
-    this.shake();
+    for (let x = this.drift.start; x < this.drift.end; x += 9) this.puff(this.ox + x, this.oy + this.drift.surface(x), 1, 150);
+    this.grains = [];
     this.drift.scale(0);
+    this.wake();
     this.renderOnce();
   }
 
@@ -176,8 +178,8 @@ export class Brim implements Snowbrim {
     addEventListener('pointerdown', (e) => this.onDown(e), passive);
     addEventListener('pointermove', (e) => this.onMove(e), passive);
     addEventListener('pointerup', (e) => this.onUp(e), passive);
-    addEventListener('pointercancel', () => { this.press = null; this.held = null; }, passive);
-    addEventListener('blur', () => { this.press = null; this.held = null; }, { signal });
+    addEventListener('pointercancel', () => this.drop(), passive);
+    addEventListener('blur', () => this.drop(), { signal });
     // 눈뭉치를 끄는 동안에만 글자 선택을 막는다.
     addEventListener('selectstart', (e) => { if (this.held) e.preventDefault(); }, { signal, capture: true });
     this.target.addEventListener('input', () => this.onType(), { signal });
@@ -232,7 +234,7 @@ export class Brim implements Snowbrim {
   private reset(): void {
     this.balls = [];
     this.bits = [];
-    this.splats = [];
+    this.grains = [];
     this.held = null;
     this.press = null;
   }
@@ -332,9 +334,9 @@ export class Brim implements Snowbrim {
     const mouse = e.pointerType !== 'touch';
     this.press = { ...p, id: e.pointerId, time: 0, hold: mouse && zone !== 'snow' };
     if (zone === 'snow' && mouse) {
-      this.drift!.dig(p.x - this.ox, 13, 9);
+      const volume = this.drift!.dig(p.x - this.ox, 13, 9);
       this.puff(p.x, p.y, 4, 60);
-      this.held = { ...p, vx: 0, vy: 0, at: performance.now(), moved: 0, still: 0 };
+      this.held = { ...p, vx: 0, vy: 0, at: performance.now(), moved: 0, still: 0, volume };
       this.wake();
     }
   }
@@ -371,17 +373,25 @@ export class Brim implements Snowbrim {
       const idle = performance.now() - held.at > 90;
       const vx = idle ? 0 : clamp(held.vx, -900, 900) * (1 + power * 0.7);
       const vy = idle ? 0 : clamp(held.vy, -620, 620) * (1 + power * 0.15);
-      this.balls.push({ x: held.x, y: held.y, vx, vy, r: BALL * (1 + power * 0.7), mine: true, age: 0, fuse: Infinity });
+      this.balls.push({ x: held.x, y: held.y, vx, vy, r: BALL * (1 + power * 0.7), volume: held.volume, mine: true, age: 0, fuse: Infinity });
       this.emit('throw', { by: 'visitor', power });
     } else if (this.man.mood === 'charge') {
       this.flingFar();
     } else if (tapped) {
       const zone = this.zone(press.x, press.y);
-      if (held || zone === 'snow') this.lob(press.x, press.y, power);
+      if (held || zone === 'snow') this.lob(press.x, press.y, power, held ? held.volume : this.drift!.dig(press.x - this.ox, 13, 9));
       else if (zone === 'man') { this.man.poke(); this.throwTo(press.x + (press.x > this.cssW / 2 ? -120 : 120), this.oy - 50, false); }
       else if (zone === 'air') this.throwTo(press.x, press.y, true);
     }
     this.wake();
+  }
+
+  /** 끌던 손을 놓치면 들고 있던 눈은 그 자리에서 떨어진다. */
+  private drop(): void {
+    const h = this.held;
+    if (h) this.balls.push({ x: h.x, y: h.y, vx: 0, vy: 0, r: BALL, volume: h.volume, mine: true, age: 0, fuse: Infinity });
+    this.held = null;
+    this.press = null;
   }
 
   private onType(): void {
@@ -389,8 +399,8 @@ export class Brim implements Snowbrim {
     if (!field || !this.drift || this.state !== 'running') return;
     this.lastTyped = this.now;
     const x = clamp(caretX(field) - this.target.getBoundingClientRect().left, this.drift.start + 6, this.drift.end - 6);
-    this.drift.dig(x, 12, 2.4);
-    this.puff(this.ox + x, this.oy + this.drift.surface(x), 3, 105);
+    const y = this.oy + this.drift.surface(x);
+    this.scatter(this.ox + x, y, this.drift.dig(x, 12, 3), 0, 150, 8);
     const feet = this.feet();
     if (feet && this.man.canThrow) this.man.look(this.ox + x - feet.x, 20);
     this.wake();
@@ -425,7 +435,7 @@ export class Brim implements Snowbrim {
       const sx = feet.x + hx * m.scale;
       const sy = feet.y + hy * m.scale;
       const shot = aim(sx, sy, tx, ty, CEILING);
-      this.balls.push({ x: sx, y: sy, vx: shot.vx, vy: shot.vy, r: BALL, mine: false, age: 0, fuse: glass ? shot.time : Infinity });
+      this.balls.push({ x: sx, y: sy, vx: shot.vx, vy: shot.vy, r: BALL, volume: snowIn(BALL), mine: false, age: 0, fuse: glass ? shot.time : Infinity });
       this.emit('throw', { by: 'snowman', power: 0 });
     });
     if (ok) this.wake();
@@ -452,7 +462,7 @@ export class Brim implements Snowbrim {
     const from = this.handAt(feet, m.scale);
     const shot = aim(from.x, from.y, to.x, to.y, CEILING);
     this.man.fling(() => {
-      this.balls.push({ ...from, vx: shot.vx, vy: shot.vy, r: BALL * (1 + power * 0.7), mine: false, age: 0, fuse: Infinity });
+      this.balls.push({ ...from, vx: shot.vx, vy: shot.vy, r: BALL * (1 + power * 0.7), volume: snowIn(BALL * (1 + power * 0.7)), mine: false, age: 0, fuse: Infinity });
       this.emit('throw', { by: 'snowman', power, distance: Math.round(Math.abs(to.x - feet.x)) });
     });
   }
@@ -464,19 +474,20 @@ export class Brim implements Snowbrim {
   }
 
   /** 눌린 자리의 눈을 뭉쳐 눈사람에게 던진다. */
-  private lob(x: number, y: number, power: number): void {
+  private lob(x: number, y: number, power: number, volume: number): void {
     const feet = this.feet();
     const m = this.manOptions;
     this.puff(x, y, 5, 80);
-    if (!feet || !m) return;
+    if (!feet || !m) { this.scatter(x, y, volume, 0, 190); return; }
     const shot = aim(x, y - 6, feet.x, feet.y - 46 * m.scale, CEILING);
-    this.balls.push({ x, y: y - 6, vx: shot.vx, vy: shot.vy, r: BALL * (1 + power * 0.7), mine: true, age: 0, fuse: Infinity });
+    this.balls.push({ x, y: y - 6, vx: shot.vx, vy: shot.vy, r: BALL * (1 + power * 0.7), volume, mine: true, age: 0, fuse: Infinity });
     this.emit('throw', { by: 'visitor', power });
   }
 
   private hitMan(ball: Ball): void {
     const feet = this.feet();
-    this.puff(ball.x, ball.y, 12, 150);
+    this.puff(ball.x, ball.y, 8, 150);
+    this.scatter(ball.x, ball.y, ball.volume, -ball.vx * 0.12, 130);
     this.hits = [...this.hits.filter((t) => this.now - t < 7), this.now];
     const down = this.hits.length >= 3;
     if (down) {
@@ -490,6 +501,33 @@ export class Brim implements Snowbrim {
       this.man.hit(ball.vx > 0);
     }
     this.emit('hit', { down });
+  }
+
+  /**
+   * `volume`만큼의 눈을 알갱이로 나눠 흩뿌린다. 알갱이가 떨어지면 그 자리에 다시 쌓인다.
+   * `drift`는 눈뭉치가 날아온 쪽의 힘, `power`는 튀어 오르는 세기(px/s), `size`는 알갱이 하나의 평균 넓이다.
+   */
+  private scatter(x: number, y: number, volume: number, drift: number, power: number, size = 14, width = 6): void {
+    if (volume < 0.5) return;
+    if (this.grains.length > 500) { this.drift!.add(x - this.ox, 20, volume); return; }
+    const count = clamp(Math.round(volume / size), 3, 80);
+    const shares = Array.from({ length: count }, () => 0.25 + this.rng() ** 2 * 2);
+    const total = shares.reduce((a, b) => a + b, 0);
+    for (const share of shares) {
+      const v = (volume * share) / total;
+      const side = this.rng() * 2 - 1;
+      // 작은 알갱이일수록 멀리 튄다.
+      const light = 1.25 - Math.min(0.7, share * 0.3);
+      this.grains.push({
+        x: x + side * width,
+        y: y - this.rng() * 3,
+        vx: (drift * (0.4 + this.rng()) + (side * 0.75 + (this.rng() - 0.5) * 0.5) * power * 0.8) * light,
+        vy: -power * (0.35 + this.rng() * 0.85) * light,
+        r: Math.sqrt(v / Math.PI),
+        volume: v,
+        bounced: false,
+      });
+    }
   }
 
   private puff(x: number, y: number, count: number, power: number): void {
@@ -520,7 +558,7 @@ export class Brim implements Snowbrim {
 
   private readonly tick = (time: number): void => {
     this.raf = requestAnimationFrame(this.tick);
-    const busy = this.balls.length + this.bits.length + this.splats.length > 0 || !!this.held || !!this.press || this.man.busy;
+    const busy = this.balls.length + this.bits.length + this.grains.length > 0 || !!this.held || !!this.press || this.man.busy;
     const elapsed = time - this.last;
     // 눈만 내릴 때는 초당 30번, 무언가 움직일 때는 화면 주사율에 맞춰 그린다.
     if (this.last && !busy && elapsed < FRAME_IDLE - 4) return;
@@ -551,7 +589,7 @@ export class Brim implements Snowbrim {
       if (f.x > this.cssW) f.x -= this.cssW;
       const x = f.x - this.ox;
       const landed = d.contains(x) && f.y > this.oy + d.surface(x);
-      if (landed) d.add(x, 9, 5 + f.r * 5);
+      if (landed) d.snow(x, 9, 5 + f.r * 5);
       if (landed || f.y > this.oy + 10) Object.assign(f, this.flake(-4));
     }
     d.settle(dt);
@@ -563,11 +601,35 @@ export class Brim implements Snowbrim {
       b.y += b.vy * dt;
     }
     this.bits = this.bits.filter((b) => b.life > 0);
-    for (const s of this.splats) { s.age += dt; s.y += dt * 5 * s.age; }
-    this.splats = this.splats.filter((s) => s.age < 1.6);
+    this.stepGrains(dt);
 
     this.stepBalls(dt);
     this.stepMan(dt);
+  }
+
+  private stepGrains(dt: number): void {
+    const d = this.drift!;
+    this.grains = this.grains.filter((p) => {
+      p.vy += GRAVITY * dt;
+      p.vx *= 1 - Math.min(1, dt * 0.7);
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      const x = p.x - this.ox;
+      if (!d.contains(x)) return p.y < this.cssH + 8;
+      const top = this.oy + d.surface(x);
+      if (p.vy < 0 || p.y < top) return true;
+      const slope = (d.surface(x + 5) - d.surface(x - 5)) / 10;
+      // 덩어리는 한 번 낮게 튀며 비탈 아래로 구르고, 나머지는 닿은 자리에 쌓인다.
+      if (!p.bounced && p.r > 1.9 && p.vy > 110) {
+        p.bounced = true;
+        p.y = top;
+        p.vx = p.vx * 0.45 + slope * p.vy * 0.4;
+        p.vy *= -0.24;
+        return true;
+      }
+      d.add(x, 5 + p.r * 1.6, p.volume);
+      return false;
+    });
   }
 
   private stepBalls(dt: number): void {
@@ -580,12 +642,8 @@ export class Brim implements Snowbrim {
       b.x += b.vx * dt;
       b.y += b.vy * dt;
       if (b.age >= b.fuse) {
-        const blobs = Array.from({ length: 9 }, (_, i): [number, number, number] => {
-          const a = (i / 9) * TAU + this.rng();
-          const r = i ? 5 + this.rng() * 8 : 0;
-          return [Math.cos(a) * r, Math.sin(a) * r, i ? 1.6 + this.rng() * 3 : 7];
-        });
-        this.splats.push({ x: b.x, y: b.y, age: 0, blobs });
+        // 공중에서 터진 눈도 아래로 떨어져 쌓인다.
+        this.scatter(b.x, b.y, b.volume, b.vx * 0.15, 120, 7);
         this.puff(b.x, b.y, 8, 120);
         return false;
       }
@@ -597,8 +655,10 @@ export class Brim implements Snowbrim {
       const x = b.x - this.ox;
       if (d.contains(x) && b.y > this.oy + d.surface(x)) {
         const size = b.r / BALL;
-        d.crater(x, size);
-        this.puff(b.x, b.y, Math.round(9 * size * size), 130 * size);
+        const speed = Math.hypot(b.vx, b.vy);
+        const dug = d.crater(x, size);
+        this.scatter(b.x, this.oy + d.base(x) - d.height(x) - 6, dug + b.volume, b.vx * 0.16, clamp(speed * 0.42, 130, 300), 14, 12 * size);
+        this.puff(b.x, b.y, Math.round(7 * size), 130 * size);
         return false;
       }
       return b.y < this.cssH + 10 && b.x > -40 && b.x < this.cssW + 40;
@@ -631,7 +691,13 @@ export class Brim implements Snowbrim {
 
   /** 누르고 있는 시간을 힘으로 바꾼다. */
   private stepHold(dt: number, feet: { x: number; y: number }): void {
-    if (this.held && this.held.moved < TAP_SLOP) this.held.still += dt;
+    if (this.held && this.held.moved < TAP_SLOP) {
+      // 누르고 있는 동안 둘레의 눈을 조금씩 더 모은다.
+      if (this.held.still > HOLD_DELAY && charged(this.held.still) < 1) {
+        this.held.volume += this.drift!.dig(this.held.x - this.ox, 22, dt * 7);
+      }
+      this.held.still += dt;
+    }
     const press = this.press;
     if (press?.hold) {
       press.time += dt;
@@ -682,14 +748,10 @@ export class Brim implements Snowbrim {
     for (const b of this.balls) this.drawBall(b.x, b.y, b.r);
     if (this.held) this.drawBall(this.held.x, this.held.y, BALL * (1.15 + charged(this.held.still) * 0.6));
 
-    g.fillStyle = p.snow;
-    for (const s of this.splats) {
-      g.globalAlpha = clamp((1.6 - s.age) / 0.7, 0, 1);
-      // 테두리를 먼저 깔아서 밝은 배경에서도 한 덩어리로 보이게 한다.
-      for (const [color, grow] of [[p.line, 0.9], [p.snow, 0]] as const) {
-        g.fillStyle = color;
-        for (const [x, y, r] of s.blobs) disc(g, s.x + x, s.y + y + s.age * r * 0.9, r * (1 - s.age * 0.2) + grow);
-      }
+    // 테두리를 먼저 깔아서 밝은 배경에서도 알갱이가 보이게 한다.
+    for (const [color, grow] of [[p.line, 0.7], [p.snow, 0]] as const) {
+      g.fillStyle = color;
+      for (const q of this.grains) disc(g, q.x, q.y, q.r + grow);
     }
     g.fillStyle = p.flake;
     for (const b of this.bits) {
@@ -767,14 +829,15 @@ export class Brim implements Snowbrim {
     g.save();
     g.translate(this.ox, this.oy);
     g.beginPath();
-    g.moveTo(from, d.base(from) + d.lip(from));
+    // 눈이 얇은 곳은 아래로 늘어진 눈도 줄인다.
+    const under = (at: number): number => d.base(at) + d.lip(at) * Math.min(1, d.height(at) / 4);
+    g.moveTo(from, under(from));
     for (let i = 0; i < n; i++) g.quadraticCurveTo(x(i), top(i), (x(i) + x(i + 1)) / 2, (top(i) + top(i + 1)) / 2);
     g.lineTo(to, top(n));
     for (let i = n; i > 0; i--) {
       const a = x(i);
       const b = (x(i) + x(i - 1)) / 2;
-      const thin = Math.min(1, d.height(a) / 4);
-      g.quadraticCurveTo(a, d.base(a) + d.lip(a) * thin, b, d.base(b) + d.lip(b) * thin);
+      g.quadraticCurveTo(a, under(a), b, under(b));
     }
     g.closePath();
 
@@ -815,6 +878,11 @@ export class Brim implements Snowbrim {
       else localStorage.removeItem(this.opts.rememberKey);
     } catch { /* 저장소를 막은 브라우저에서는 이번 화면에서만 끈다. */ }
   }
+}
+
+/** 반지름 `r`인 눈뭉치에 든 눈의 양(px²) */
+function snowIn(r: number): number {
+  return Math.PI * r * r;
 }
 
 /** 누른 시간(초)을 힘(0~1)으로 바꾼다. */

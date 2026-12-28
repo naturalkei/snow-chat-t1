@@ -84,20 +84,25 @@ export class Drift {
     return removed;
   }
 
-  /**
-   * 눈뭉치가 떨어진 자리를 파고, 파낸 눈의 절반을 양쪽 가장자리에 쌓는다.
-   * 바닥에는 얇게 한 겹을 남긴다. 파인 자리는 내리는 눈이 천천히 메운다.
-   */
-  crater(x: number, size: number): void {
-    const cut = this.dig(x, 21 * size, Math.min(15 * size, Math.max(0, this.height(x) - 1.5)));
-    for (const side of [-1, 1]) this.add(x + side * 25 * size, 11 * size, cut * 0.25);
+  /** 눈뭉치가 떨어진 자리를 파고, 튀어 오를 눈의 넓이를 돌려준다. 바닥에는 얇게 한 겹을 남긴다. */
+  crater(x: number, size: number): number {
+    return this.dig(x, 20 * size, Math.min(14 * size, Math.max(0, this.height(x) - 1.5)));
+  }
+
+  /** 하늘에서 내린 눈. 정해 둔 두께보다 낮은 곳만 메운다. */
+  snow(x: number, radius: number, volume: number): void {
+    const cap = this.cap[clamp(Math.round(x / STEP), 0, this.cap.length - 1)];
+    this.add(x, radius, volume * clamp((cap - this.height(x)) / 3, 0, 1));
   }
 
   scale(factor: number): void {
     for (let i = 0; i < this.heights.length; i++) this.heights[i] *= factor;
   }
 
-  /** 가파른 곳은 무너뜨리고, 정해 둔 두께를 넘은 눈은 천천히 다진다. */
+  /**
+   * 가파른 곳은 낮은 쪽으로 무너지고, 울퉁불퉁한 곳은 조금씩 고르게 퍼진다. 둘 다 눈의 양은 그대로다.
+   * 정해 둔 두께를 넘은 눈만 아주 천천히 다져져서, 오래 던져도 한없이 높아지지 않는다.
+   */
   settle(dt: number): void {
     const h = this.heights;
     for (let pass = 0; pass < 2; pass++) {
@@ -111,8 +116,22 @@ export class Drift {
         }
       }
     }
-    const pack = 1 - Math.exp(-dt * 0.35);
-    for (let i = 0; i < h.length; i++) if (h[i] > this.cap[i]) h[i] += (this.cap[i] - h[i]) * pack;
+    const first = Math.ceil(this.start / STEP) + 6;
+    const last = Math.floor(this.end / STEP) - 6;
+    let flow = 0;
+    for (let i = first; i < last; i++) {
+      const next = (h[i] - h[i + 1]) * Math.min(0.2, dt * 0.8);
+      h[i] += flow - next;
+      flow = next;
+    }
+    if (last > first) h[last] += flow;
+
+    const slow = 1 - Math.exp(-dt * 0.012);
+    const fast = 1 - Math.exp(-dt * 0.35);
+    for (let i = 0; i < h.length; i++) {
+      const over = h[i] - this.cap[i];
+      if (over > 0) h[i] -= over * (over > this.shape.depth ? fast : slow);
+    }
   }
 
   reshape(shape: DriftShape): void {
@@ -149,7 +168,7 @@ export class Drift {
   }
 
   private buildSlope(): Float32Array {
-    return this.cap.map((c, i) => Math.max(1.6, Math.abs(c - (this.cap[i + 1] ?? c)) * 1.1));
+    return this.cap.map((c, i) => Math.max(1.05, Math.abs(c - (this.cap[i + 1] ?? c)) * 1.1));
   }
 
   private each(x: number, radius: number, fn: (i: number, weight: number) => void): void {
