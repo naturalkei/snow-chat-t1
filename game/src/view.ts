@@ -208,7 +208,7 @@ export class View {
     g.ellipse(0, 0, 25 * f.scale, 5 * f.scale, 0, 0, TAU);
     g.fill();
     // 다시 맞지 않는 동안은 깜빡인다.
-    g.globalAlpha = f.safe > 0 && f.pose === 'rest' && Math.sin(this.clock * 34) > 0.2 ? 0.55 : 1;
+    g.globalAlpha = f.safe > 0 && f.pose !== 'dizzy' && f.pose !== 'down' && Math.sin(this.clock * 34) > 0.2 ? 0.55 : 1;
     g.translate(0, -hop);
     g.scale(f.scale * (1 + 0.07 * f.crouch), f.scale * k);
     if (prop === 'cape') this.drawCape(p.accent);

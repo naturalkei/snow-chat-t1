@@ -102,6 +102,21 @@ test('맞은 직후에는 다시 맞지 않고, 모으던 눈뭉치를 놓친다
   assert.equal(d.me.hp, 2);
 });
 
+test('맞은 상대는 자리를 옮기고, 되던질 때까지 다시 맞지 않는다', () => {
+  for (let stage = 0; stage < RIVALS.length; stage++) {
+    const d = make(stage, 7);
+    run(d, 0.3);
+    const { x, y, scale } = d.foe;
+    d.balls.push({ x, y: y + 95 * scale, vx: 0, vy: -200, r: 8, side: 'me', damage: 1, age: 0 });
+    run(d, 0.5);
+    assert.equal(d.foe.hp, RIVALS[stage].hp - 1, RIVALS[stage].name);
+    let threw = false;
+    for (let i = 0; i < 300 && d.foe.safe > 0; i++) { d.update(1 / 60); threw ||= d.events.some((e) => e.type === 'throw' && e.side === 'foe'); }
+    assert.ok(threw, `${RIVALS[stage].name}이 되던지지 않음`);
+    assert.ok(Math.abs(d.foe.x - x) > 4, `${RIVALS[stage].name}이 그대로 있음`);
+  }
+});
+
 test('공중에서 부딪치면 작은 눈뭉치는 터지고 큰 눈뭉치는 작아진다', () => {
   const d = make();
   d.waiting = true;
