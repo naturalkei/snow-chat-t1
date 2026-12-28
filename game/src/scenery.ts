@@ -14,7 +14,7 @@ export interface Hue {
   flake: string;
   /** 하늘 위에 놓는 글자색 */
   text: string;
-  /** 해나 달의 색과 자리(가로, 세로 비율) */
+  /** 해나 달의 색과 자리(가로, 세로 비율). 위쪽 가운데는 제목 자리라 비워 둔다. */
   orb: [string, number, number];
   stars: number;
 }
@@ -26,7 +26,7 @@ export const HUES: Record<Hour, Hue> = {
   },
   noon: {
     sky: ['#5fb0e2', '#d5effa'], far: '#a8d3e8', near: '#7dbad6', tree: '#33788a', wall: '#b5654d', window: '#54505e',
-    snow: '#ffffff', shade: '#9fcbe8', line: '#4b8ab4', flake: '#ffffff', text: '#123552', orb: ['#fffbe6', 0.62, 0.16], stars: 0,
+    snow: '#ffffff', shade: '#9fcbe8', line: '#4b8ab4', flake: '#ffffff', text: '#123552', orb: ['#fffbe6', 0.86, 0.5], stars: 0,
   },
   sunset: {
     sky: ['#5a639f', '#f6ae85'], far: '#b487a0', near: '#865f8a', tree: '#4a3c64', wall: '#5e3550', window: '#ffd27a',
@@ -34,11 +34,11 @@ export const HUES: Record<Hour, Hue> = {
   },
   evening: {
     sky: ['#232c5c', '#8176ab'], far: '#5c5a92', near: '#423f77', tree: '#272552', wall: '#2f2650', window: '#ffcf70',
-    snow: '#eef0ff', shade: '#99a0d6', line: '#4c4f8f', flake: '#e6e8ff', text: '#ffffff', orb: ['#f3e9d2', 0.24, 0.2], stars: 26,
+    snow: '#eef0ff', shade: '#99a0d6', line: '#4c4f8f', flake: '#e6e8ff', text: '#ffffff', orb: ['#f3e9d2', 0.14, 0.52], stars: 26,
   },
   night: {
     sky: ['#0c1533', '#2f4a7c'], far: '#263d69', near: '#1b2d54', tree: '#101d3c', wall: '#1a2140', window: '#ffc861',
-    snow: '#e4edfd', shade: '#7f9acb', line: '#2c4573', flake: '#dce8ff', text: '#ffffff', orb: ['#fdf4d6', 0.7, 0.2], stars: 70,
+    snow: '#e4edfd', shade: '#7f9acb', line: '#2c4573', flake: '#dce8ff', text: '#ffffff', orb: ['#fdf4d6', 0.85, 0.5], stars: 70,
   },
 };
 
