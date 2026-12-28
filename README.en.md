@@ -31,7 +31,7 @@ npm run build
 </script>
 ```
 
-Type to kick up snow above the caret. Click an empty spot and the snowman throws at it. Hold the mouse button to charge a longer throw: charging starts at 0.3 seconds and peaks at 1.5 seconds. Drag snow off the pile to throw it, and hit the snowman three times within seven seconds to knock it down.
+Type to kick up snow above the caret. Click an empty spot and the snowman throws at it. Hold the mouse button to charge a longer throw: charging starts at 0.3 seconds and peaks at 1.5 seconds. Snowballs leave a crater where they land, and falling snow slowly fills it. Drag snow off the pile to throw it, and hit the snowman three times within seven seconds to knock it down.
 
 For options, methods, and events, see the tables in the [Korean README](README.md#옵션) or the types in [`src/options.ts`](src/options.ts).
 
