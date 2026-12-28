@@ -1,0 +1,53 @@
+{
+  "name": "snowbrim",
+  "version": "0.1.0",
+  "description": "Snow piles up on the top edge of any input, and a small snowman throws snowballs back at you.",
+  "type": "module",
+  "license": "MIT",
+  "private": true,
+  "sideEffects": false,
+  "main": "./dist/snowbrim.js",
+  "module": "./dist/snowbrim.js",
+  "types": "./dist/types/index.d.ts",
+  "unpkg": "./dist/snowbrim.global.js",
+  "jsdelivr": "./dist/snowbrim.global.js",
+  "exports": {
+    ".": {
+      "types": "./dist/types/index.d.ts",
+      "default": "./dist/snowbrim.js"
+    },
+    "./global": "./dist/snowbrim.global.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "node scripts/build.mjs",
+    "test": "node --test \"test/*.test.ts\"",
+    "check": "npm run typecheck && npm test && npm run build"
+  },
+  "keywords": [
+    "snow",
+    "snowman",
+    "input",
+    "canvas",
+    "animation",
+    "winter",
+    "easter-egg"
+  ],
+  "devDependencies": {
+    "@napi-rs/canvas": "^1.2.1",
+    "esbuild": "^0.28.2",
+    "jsdom": "^31.3.0",
+    "typescript": "^7.1.2"
+  },
+  "homepage": "https://naturalkei.github.io/snow-chat-t1/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/naturalkei/snow-chat-t1.git"
+  }
+}

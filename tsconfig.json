@@ -1,0 +1,11 @@
+{
+  "compilerOptions": {
+    "target": "ES2022", "module": "ESNext", "moduleResolution": "bundler",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"], "types": [],
+    "strict": true, "noUncheckedIndexedAccess": false, "noUnusedLocals": true, "noUnusedParameters": true,
+    "allowImportingTsExtensions": true, "rewriteRelativeImportExtensions": true,
+    "erasableSyntaxOnly": true, "verbatimModuleSyntax": true,
+    "rootDir": "src", "outDir": "dist/types", "declaration": true, "skipLibCheck": true
+  },
+  "include": ["src"]
+}
