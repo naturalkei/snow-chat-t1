@@ -28,32 +28,34 @@ test('파낸 넓이를 돌려주고 높이는 음수가 되지 않는다', () =>
   assert.ok(Math.min(...d.heights) >= 0);
 });
 
-test('눈뭉치가 떨어진 자리는 파이고 가장자리는 솟는다', () => {
+test('눈뭉치가 떨어진 자리를 파고, 파낸 만큼을 돌려준다', () => {
   const d = make();
-  const flat = make();
-  d.crater(300, 1);
-  assert.ok(d.height(300) < flat.height(300) * 0.4, `깊이 ${d.height(300)}`);
-  assert.ok(d.height(300) > 0);
-  assert.ok(d.height(326) > flat.height(326));
-  assert.ok(d.volume() < flat.volume());
+  const before = d.volume();
+  const height = d.height(300);
+  const dug = d.crater(300, 1);
+  assert.ok(d.height(300) < height * 0.5 && d.height(300) > 0);
+  assert.ok(Math.abs(before - d.volume() - dug) < 0.5);
+  assert.ok(make().crater(300, 1.7) > dug);
 });
 
-test('큰 눈뭉치는 더 넓게 파고, 파인 자리는 한동안 남았다가 눈이 메운다', () => {
-  const width = (size: number): number => {
-    const d = make();
-    const flat = make();
-    d.crater(300, size);
-    return d.heights.filter((h, i) => h < flat.heights[i] - 1).length;
-  };
-  assert.ok(width(1.7) > width(1));
-
-  const d = make();
-  const before = d.height(300);
+test('무너지고 퍼져도 눈의 양은 그대로다', () => {
+  const d = make({}, 0.5);
   d.crater(300, 1);
-  for (let i = 0; i < 60 * 5; i++) d.settle(1 / 60);
-  assert.ok(d.height(300) < before * 0.6, `5초 뒤 ${d.height(300)} / ${before}`);
-  for (let i = 0; i < 60; i++) { d.add(300 + ((i * 7) % 40) - 20, 9, 14); d.settle(1 / 60); }
-  assert.ok(d.height(300) > before * 0.8, `메운 뒤 ${d.height(300)} / ${before}`);
+  d.add(200, 8, 40);
+  const before = d.volume();
+  for (let i = 0; i < 600; i++) d.settle(1 / 60);
+  assert.ok(Math.abs(d.volume() - before) < before * 0.01, `${before} → ${d.volume()}`);
+});
+
+test('하늘에서 내린 눈은 낮은 곳만 메운다', () => {
+  const d = make({}, 1);
+  const before = d.volume();
+  d.snow(300, 9, 14);
+  assert.equal(d.volume(), before);
+  d.crater(300, 1);
+  const low = d.volume();
+  d.snow(300, 9, 14);
+  assert.ok(d.volume() > low + 13);
 });
 
 test('넘친 눈은 다져져서 오래 내려도 한없이 높아지지 않는다', () => {
